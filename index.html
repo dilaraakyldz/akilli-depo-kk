@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Akıllı Depo Kalite Kontrol Sistemi</title>
+  <meta name="description" content="Depoya gelen paketlerin ambalaj durumunu yapay zekâ ile Sağlam, Hasarlı veya Açık olarak sınıflandıran kalite kontrol uygulaması.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230f2a4a'/><path d='M8 12l8-4 8 4v9l-8 4-8-4z' fill='none' stroke='white' stroke-width='2'/><path d='M8 12l8 4 8-4M16 16v9' fill='none' stroke='white' stroke-width='2'/></svg>">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <svg class="brand-icon" viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M8 12l8-4 8 4v9l-8 4-8-4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+          <path d="M8 12l8 4 8-4M16 16v9" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+        </svg>
+        <div>
+          <div class="brand-title">Akıllı Depo Kalite Kontrol</div>
+          <div class="brand-sub">Mal Kabul · Ambalaj Denetim İstasyonu</div>
+        </div>
+      </div>
+      <div id="modelStatus" class="status status-loading" role="status" aria-live="polite">
+        <span class="status-dot"></span>
+        <span id="modelStatusText">Model yükleniyor…</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="errorBanner" class="banner banner-error" hidden role="alert">
+      <strong>Model yüklenemedi.</strong>
+      <span id="errorBannerText"></span>
+    </div>
+
+    <div class="grid">
+      <!-- GÖRÜNTÜ GİRİŞİ -->
+      <section class="card" aria-labelledby="inputTitle">
+        <div class="card-head">
+          <h2 id="inputTitle">1. Paket Görüntüsü</h2>
+          <div class="tabs" role="tablist">
+            <button id="tabUpload" class="tab active" role="tab" aria-selected="true">Fotoğraf Yükle</button>
+            <button id="tabCamera" class="tab" role="tab" aria-selected="false">Kamera</button>
+          </div>
+        </div>
+
+        <div class="viewer" id="viewer">
+          <div id="placeholder" class="placeholder">
+            <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 18l14-7 14 7v14l-14 7-14-7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M10 18l14 7 14-7M24 25v14" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+            <p>Analiz için bir paket fotoğrafı yükleyin<br>veya kamerayı açın.</p>
+          </div>
+          <video id="video" playsinline muted hidden></video>
+          <canvas id="snapshot" hidden></canvas>
+          <div class="viewer-frame" aria-hidden="true"></div>
+        </div>
+        <div id="inputMsg" class="banner banner-warn" hidden role="alert"></div>
+        <p class="hint">Paketi kadrajın ortasına, tamamı görünecek şekilde yerleştirin. Analizde görüntünün kare orta bölümü kullanılır.</p>
+
+        <!-- Yükleme kontrolleri -->
+        <div id="uploadControls" class="controls">
+          <label class="btn btn-primary" for="fileInput">
+            Fotoğraf Seç
+            <input id="fileInput" type="file" accept="image/*" hidden>
+          </label>
+          <span class="drop-hint">veya fotoğrafı bu alana sürükleyin</span>
+        </div>
+
+        <!-- Kamera kontrolleri -->
+        <div id="cameraControls" class="controls" hidden>
+          <button id="btnStartCam" class="btn btn-primary">Kamerayı Aç</button>
+          <button id="btnCapture" class="btn btn-primary" hidden>Fotoğraf Çek ve Analiz Et</button>
+          <button id="btnSwitchCam" class="btn btn-ghost" hidden>Kamerayı Değiştir</button>
+          <button id="btnStopCam" class="btn btn-ghost" hidden>Kamerayı Kapat</button>
+        </div>
+
+        <div class="controls controls-secondary">
+          <button id="btnReset" class="btn btn-ghost" hidden>Yeni Paket Analizi</button>
+        </div>
+      </section>
+
+      <!-- SONUÇ -->
+      <section class="card" aria-labelledby="resultTitle">
+        <div class="card-head">
+          <h2 id="resultTitle">2. Analiz Sonucu</h2>
+        </div>
+
+        <div id="resultEmpty" class="result-empty">
+          Henüz analiz yapılmadı. Sonuç, görüntü girildikten sonra burada görüntülenecek.
+        </div>
+
+        <div id="resultBox" hidden>
+          <div id="verdict" class="verdict">
+            <div class="verdict-label">Tespit Edilen Durum</div>
+            <div id="verdictClass" class="verdict-class">—</div>
+            <div class="verdict-conf">Güven oranı: <strong id="verdictConf">—</strong></div>
+          </div>
+
+          <div id="uncertainNote" class="banner banner-warn" hidden>
+            <strong>Düşük güven.</strong> Model bu görüntüden emin değil. Paketi daha iyi ışıkta, yakından ve tamamı görünecek şekilde yeniden çekin.
+          </div>
+
+          <div class="action">
+            <div class="action-label">Önerilen İşlem</div>
+            <div id="actionText" class="action-text">—</div>
+          </div>
+
+          <h3 class="subhead">Tüm Sınıfların Olasılıkları</h3>
+          <ul id="bars" class="bars"></ul>
+        </div>
+      </section>
+    </div>
+
+    <!-- OTURUM ÖZETİ -->
+    <section class="card" aria-labelledby="logTitle">
+      <div class="card-head">
+        <h2 id="logTitle">3. Mal Kabul Kayıtları</h2>
+        <div class="card-actions">
+          <button id="btnExport" class="btn btn-ghost btn-sm" disabled>CSV İndir</button>
+          <button id="btnClear" class="btn btn-ghost btn-sm" disabled>Kayıtları Temizle</button>
+        </div>
+      </div>
+
+      <div id="kpis" class="kpis"></div>
+
+      <div class="table-wrap">
+        <table class="log">
+          <thead>
+            <tr><th>#</th><th>Saat</th><th>Kaynak</th><th>Sonuç</th><th>Güven</th><th>Önerilen İşlem</th></tr>
+          </thead>
+          <tbody id="logBody">
+            <tr class="log-empty"><td colspan="6">Henüz kayıt yok.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="hint">Kayıtlar yalnızca bu tarayıcıda saklanır; hiçbir sunucuya gönderilmez.</p>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>GEP1020 Herkes için Yapay Zekâ · Final Projesi · İşletme Mühendisliği</span>
+      <span>Model: Google Teachable Machine (görüntü sınıflandırma) · Çalışma ortamı: TensorFlow.js, tarayıcı içi</span>
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8.5/dist/teachablemachine-image.min.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

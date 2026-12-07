@@ -1,0 +1,6 @@
+# Kişisel bilgi içerecek rapor dosyaları yayınlanmaz
+docs/rapor.html
+docs/rapor*.pdf
+__pycache__/
+*.pyc
+__*.html
