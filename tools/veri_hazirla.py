@@ -24,6 +24,7 @@ import csv
 import datetime as dt
 import hashlib
 import random
+import re
 import shutil
 import sys
 import unicodedata
@@ -62,7 +63,15 @@ def cekim_zamani(path: Path, img: Image.Image) -> float:
             return dt.datetime.strptime(str(raw).strip()[:19], "%Y:%m:%d %H:%M:%S").timestamp()
     except Exception:
         pass
-    return path.stat().st_mtime
+    return None  # EXIF yok (ör. WhatsApp ile aktarılmış)
+
+
+def dosya_sirasi(path: Path):
+    """WhatsApp adlarından gönderim sırası: 'WhatsApp Image 2026-12-11 at 19.41.32 (2).jpeg'"""
+    m = re.search(r"(\d{4}-\d{2}-\d{2}) at (\d+)\.(\d+)\.(\d+)(?: \((\d+)\))?", path.name)
+    if m:
+        return (m.group(1), int(m.group(2)), int(m.group(3)), int(m.group(4)), int(m.group(5) or 0), path.name)
+    return ("", 0, 0, 0, 0, path.name)
 
 
 def oku(path: Path, uzun_kenar: int):
@@ -85,7 +94,7 @@ def sinif_klasoru(ham: Path, anahtar: str):
     return None
 
 
-def paketlere_ayir(klasor: Path, ara_sn: float, uzun_kenar: int, uyarilar: list):
+def paketlere_ayir(klasor: Path, ara_sn: float, uzun_kenar: int, uyarilar: list, blok: int = 4):
     """Paket listesi döner: [{'ad':..., 'goruntuler':[(img, kaynak_yol), ...]}]"""
     alt = sorted([d for d in klasor.iterdir() if d.is_dir()])
     goruldu = set()
@@ -123,7 +132,15 @@ def paketlere_ayir(klasor: Path, ara_sn: float, uzun_kenar: int, uyarilar: list)
             uyarilar.append(f"{klasor.name}: alt klasör kullanıldığı için kökteki {len(kok_dosyalar)} dosya atlandı.")
         return paketler
 
-    g = sorted(yukle(sorted(klasor.iterdir())), key=lambda x: x[0])
+    g = yukle(sorted(klasor.iterdir()))
+    if g and all(z is None for z, _, _ in g):
+        # Çekim saati yok: gönderim sırasına göre art arda gelen fotoğraflar aynı blokta tutulur
+        g.sort(key=lambda x: dosya_sirasi(x[2]))
+        uyarilar.append(f"{klasor.name}: çekim saati yok (WhatsApp?); ardışık {blok}'lü bloklarla ayrıldı.")
+        return [{"ad": f"blok_{i // blok + 1:02d}", "goruntuler": [(im, f) for _, im, f in g[i:i + blok]]}
+                for i in range(0, len(g), blok)]
+    g = [(z if z is not None else f.stat().st_mtime, im, f) for z, im, f in g]
+    g.sort(key=lambda x: x[0])
     paketler, onceki = [], None
     for zaman, im, f in g:
         if onceki is None or zaman - onceki > ara_sn:
@@ -143,7 +160,8 @@ def main():
     ap.add_argument("--cikti", type=Path, default=VERI_KOK / "GEP1020_AkilliDepoKK_Veri")
     ap.add_argument("--test-orani", type=float, default=0.2, help="Teste ayrılacak paket oranı (vars. 0.2)")
     ap.add_argument("--ara", type=float, default=25, help="Paket ayırma için saniye cinsinden çekim arası (vars. 25)")
-    ap.add_argument("--boyut", type=int, default=1024, help="Uzun kenar piksel (vars. 1024)")
+    ap.add_argument("--blok", type=int, default=4, help="Çekim saati yoksa ardışık kaç fotoğraf bir paket sayılsın (vars. 4)")
+    ap.add_argument("--boyut", type=int, default=960, help="Uzun kenar piksel (vars. 1024)")
     ap.add_argument("--tohum", type=int, default=1020)
     a = ap.parse_args()
 
@@ -165,7 +183,7 @@ def main():
             uyarilar.append(f"'{ad}' klasörü bulunamadı ({a.ham}).")
             ozet[ad] = (0, 0, 0, 0)
             continue
-        paketler = paketlere_ayir(k, a.ara, a.boyut, uyarilar)
+        paketler = paketlere_ayir(k, a.ara, a.boyut, uyarilar, a.blok)
         if not paketler:
             uyarilar.append(f"'{ad}' klasöründe fotoğraf yok.")
             ozet[ad] = (0, 0, 0, 0)
@@ -192,7 +210,7 @@ def main():
             uyarilar.append(f"{ad}: eğitimde {sayac['egitim']} fotoğraf var, en az {MIN_EGITIM} önerilir.")
         if sayac["test"] < MIN_TEST:
             uyarilar.append(f"{ad}: testte {sayac['test']} fotoğraf var, en az {MIN_TEST} önerilir.")
-        if len(paketler) < 8:
+        if len(paketler) < 8 and not any("blok" in p["ad"] for p in paketler):
             uyarilar.append(f"{ad}: yalnızca {len(paketler)} paket algılandı. Çeşitlilik için 10+ farklı paket önerilir "
                             f"(paketler yanlış birleşiyorsa her paketi ayrı alt klasöre koyun).")
 

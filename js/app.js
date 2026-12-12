@@ -17,7 +17,8 @@
   const CLASS_INFO = {
     saglam:  { name: 'Sağlam',  css: 'cls-ok',   action: 'Kabul et: stok kaydını aç ve ürünü rafa yerleştir.' },
     hasarli: { name: 'Hasarlı', css: 'cls-bad',  action: 'Hasar tutanağı düzenle, tedarikçiye / kargo firmasına bildir ve ürünü hasarlı ürün alanına ayır.' },
-    acik:    { name: 'Açık',    css: 'cls-open', action: 'İçerik ve adet sayımı yap; eksik kontrolü tamamlanana kadar karantina alanında beklet.' }
+    acik:    { name: 'Açık',    css: 'cls-open', action: 'İçerik ve adet sayımı yap; eksik kontrolü tamamlanana kadar karantina alanında beklet.' },
+    paketyok: { name: 'Paket Yok', css: 'cls-unk', action: 'Görüntüde paket algılanmadı; paketi kadrajın ortasına alıp yeniden çek.' }
   };
   const UNCERTAIN_ACTION = 'Paketi yeniden çek; sonuç yine belirsizse manuel kalite kontrole ayır.';
 

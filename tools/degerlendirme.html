@@ -153,7 +153,7 @@
 
       $('wrongs').innerHTML = wrongs.length
         ? wrongs.map((w) => '<figure><img src="' + w.url + '" alt=""><figcaption><strong>' + esc(w.name) + '</strong><br>Gerçek: ' + esc(w.truth) + '<br>Tahmin: ' + esc(w.pred) + ' (' + pct(w.p) + ')</figcaption></figure>').join('')
-        : '<p>Yanlış sınıflandırılan fotoğraf yok.</p>';
+        : '<p style="grid-column:1/-1">Yanlış sınıflandırılan fotoğraf yok.</p>';
       $('results').hidden = false;
     }
   })();
