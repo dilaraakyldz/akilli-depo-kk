@@ -4,3 +4,4 @@ docs/rapor*.pdf
 __pycache__/
 *.pyc
 __*.html
+docs/*.pdf
